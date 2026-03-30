@@ -1,4 +1,4 @@
-C51 COMPILER V9.54   MAIN                                                                  03/27/2026 15:48:21 PAGE 1   
+C51 COMPILER V9.54   MAIN                                                                  03/30/2026 17:50:58 PAGE 1   
 
 
 C51 COMPILER V9.54, COMPILATION OF MODULE MAIN
@@ -9,165 +9,264 @@ COMPILER INVOKED BY: D:\51mcu\C51\BIN\C51.EXE main.c OPTIMIZE(8,SPEED) BROWSE DE
 line level    source
 
    1          #include <REGX52.H>
-   2          #include "Delay.h"
-   3          #include "Timer0.h"
-   4          
-   5          //蜂鸣器端口定义
-   6          sbit Buzzer=P2^5;
-   7          
-   8          //播放速度，值为四分音符的时长(ms)
-   9          #define SPEED 700
-  10          
-  11          //音符与索引对应表，P：休止符，L：低音，M：中音，H：高音，下划线：升半音�
+   2          
+   3          // 蜂鸣器端口定义
+   4          sbit Buzzer = P2^5;
+   5          
+   6          // 心跳灯端口定义 (用来证明多任务正在并行工作！)
+   7          sbit Heartbeat_LED = P2^0; 
+   8          
+   9          // 播放速度
+  10          #define SPEED 600 
+  11          
+  12          //音符与索引对应表，P：休止符，L：低音，M：中音，H：高音，下划线：升半音�
              -��号#
-  12          #define P 0
-  13          #define L1  1
-  14          #define L1_ 2
-  15          #define L2  3
-  16          #define L2_ 4
-  17          #define L3  5
-  18          #define L4  6
-  19          #define L4_ 7
-  20          #define L5  8
-  21          #define L5_ 9
-  22          #define L6  10
-  23          #define L6_ 11
-  24          #define L7  12
-  25          #define M1  13
-  26          #define M1_ 14
-  27          #define M2  15
-  28          #define M2_ 16
-  29          #define M3  17
-  30          #define M4  18
-  31          #define M4_ 19
-  32          #define M5  20
-  33          #define M5_ 21
-  34          #define M6  22
-  35          #define M6_ 23
-  36          #define M7  24
-  37          #define H1  25
-  38          #define H1_ 26
-  39          #define H2  27
-  40          #define H2_ 28
-  41          #define H3  29
-  42          #define H4  30
-  43          #define H4_ 31
-  44          #define H5  32
-  45          #define H5_ 33
-  46          #define H6  34
-  47          #define H6_ 35
-  48          #define H7  36
-  49          
-  50          //索引与频率对照表
-  51          unsigned int FreqTable[]={
-  52            0,
-  53            63628,63731,63835,63928,64021,64103,64185,64260,64331,64400,64463,64528,
-C51 COMPILER V9.54   MAIN                                                                  03/27/2026 15:48:21 PAGE 2   
+  13          #define P 0
+  14          #define L1  1
+  15          #define L1_ 2
+  16          #define L2  3
+  17          #define L2_ 4
+  18          #define L3  5
+  19          #define L4  6
+  20          #define L4_ 7
+  21          #define L5  8
+  22          #define L5_ 9
+  23          #define L6  10
+  24          #define L6_ 11
+  25          #define L7  12
+  26          #define M1  13
+  27          #define M1_ 14
+  28          #define M2  15
+  29          #define M2_ 16
+  30          #define M3  17
+  31          #define M4  18
+  32          #define M4_ 19
+  33          #define M5  20
+  34          #define M5_ 21
+  35          #define M6  22
+  36          #define M6_ 23
+  37          #define M7  24
+  38          #define H1  25
+  39          #define H1_ 26
+  40          #define H2  27
+  41          #define H2_ 28
+  42          #define H3  29
+  43          #define H4  30
+  44          #define H4_ 31
+  45          #define H5  32
+  46          #define H5_ 33
+  47          #define H6  34
+  48          #define H6_ 35
+  49          #define H7  36
+  50          
+  51          //索引与频率对照表
+  52          unsigned int FreqTable[]={
+  53            0,
+C51 COMPILER V9.54   MAIN                                                                  03/30/2026 17:50:58 PAGE 2   
 
-  54            64580,64633,64684,64732,64777,64820,64860,64898,64934,64968,65000,65030,
-  55            65058,65085,65110,65134,65157,65178,65198,65217,65235,65252,65268,65283,
-  56          };
-  57          
-  58          //乐谱：《红豆》(方大同 R&B版 2/4拍)
-  59          //时值说明(精度升级)：12代表一拍，6代表半拍(八分音符)，3代表1/4拍(十六分音�
+  54            63628,63731,63835,63928,64021,64103,64185,64260,64331,64400,64463,64528,
+  55            64580,64633,64684,64732,64777,64820,64860,64898,64934,64968,65000,65030,
+  56            65058,65085,65110,65134,65157,65178,65198,65217,65235,65252,65268,65283,
+  57          };
+  58          
+  59          //乐谱：《红豆》(方大同 R&B版 2/4拍)
+  60          //时值说明(精度升级)：12代表一拍，6代表半拍(八分音符)，3代表1/4拍(十六分音�
              -�)，4代表三连音
-  60          unsigned char code Music[]={
-  61            
-  62            // --- 前奏起音 ---
-  63            P, 12, P, 12, P, 12, L5, 6, L6, 6,       // 0 0 0 5 6 (还没)
-  64          
-  65            // --- A段 (主歌 R&B切分节奏) ---
-  66            M2, 6, M1, 3, M2, 3, M2, 3, M1, 9,       // 2 1 2 2 1. (好好的感受)
-  67            M2, 12, L5, 6, L6, 6,                    // 2 - 5 6 (伴奏延音...雪花)
-  68            M2, 6, M1, 3, M2, 3, M2, 3, M3, 9,       // 2 1 2 2 3. (绽放的气候)
-  69            M2, 12, L5, 6, L6, 6,                    // 2 - 5 6 (伴奏延音...我们)
-  70          
-  71            M2, 6, M1, 3, M1, 3, M1, 3, L6, 9,       // 2 1 1 1 6. (一起颤抖会)
-  72            M2, 6, M3, 3, M2, 3, M2, 3, M1, 9,       // 2 3 2 2 1. (更明白)
-  73            M2, 6, M1, 3, M1, 3, M1, 3, L6, 9,       // 2 1 1 1 6. (什么是温柔)
-  74            L5, 12, L5, 6, L6, 6,                    // 5 - 5 6 (还没)
-  75          
-  76            M2, 6, M1, 3, M2, 3, M2, 3, M1, 9,       // 2 1 2 2 1. (跟你牵着手)
-  77            M2, 12, L5, 6, L6, 6,                    // 2 - 5 6 (走过)
-  78            M2, 6, M1, 3, M2, 3, M2, 3, M3, 9,       // 2 1 2 2 3. (荒芜的沙丘)
-  79            M2, 12, L5, 6, L6, 6,                    // 2 - 5 6 (可能)
-  80          
-  81            M2, 6, M1, 3, M1, 3, M1, 3, L6, 9,       // 2 1 1 1 6. (从此以后学)
-  82            M2, 6, M3, 3, M2, 3, M2, 3, M1, 9,       // 2 3 2 2 1. (会珍惜)
-  83            M6, 6, M5, 3, M5, 3, M5, 3, M3, 9,       // 6 5 5 5 3. (天长和地久)
-  84            M2, 12, M1, 6, M2, 3, M5, 3,             // 2 - 1 2 5 (有时候)
-  85          
-  86            // --- B段 (副歌) ---
-  87            M5, 12, M1, 6, M2, 3, M3, 3,             // 5 - 1 2 3 (有时候 - 此处5为跨小节连音)
-  88            M3, 12, M2, 6, M2, 3, M1, 3,             // 3 - 2 2 1 (我会相信)
-  89            M3, 6, H1, 6, M7, 6, M6, 3, M3, 3,       // 3 1 7 6 3 (一切有尽头)
-  90            
-  91            M3, 12, M7, 6, M6, 3, M5, 3,              // 0 7 6 5 (相聚离)
-  92            M6, 12, M6, 4, M5, 4, M4, 4,             // 6 - 6 5 4 (开 - 都有时 [灵魂三连音])
-  93            M5, 12, M3, 3, M2, 3, M1, 3, M2, 3,      // 5 - 3 2 1 2 (候 - 没有什么)
-  94          
-  95            M2, 6, M1, 3, L6, 3, M3, 6, M2, 3, M2, 3,// 2 1 6 3 2 2 (会永垂不朽)
-  96            M1, 12, M2, 6, M5, 6,                    // 1 - 2 5 (可是我)
-  97          
-  98            M5, 12, M1, 6, M2, 3, M3, 3,             // 5 - 1 2 3 (有时候)
-  99            M3, 12, M2, 6, M2, 3, M1, 3,             // 3 - 2 2 1 (宁愿选择)
- 100            M3, 6, H1, 6, M7, 6, H1, 3, M6, 3,       // 3 i 7 i 6 (留恋不放手)
- 101            M6, 6, H3, 18,                           // 6 3. (等到 - 附点高音)
- 102            H2, 6, M7, 6, M5, 3, M3, 9,              // 2 7 5 3. (风景都看)
- 103          
- 104            M6, 12, M3, 3, M2, 3, M1, 3, M2, 3,      // 6 - 3 2 1 2 (透 - 也许你会)
- 105            M2, 6, M6, 6, M6, 6, M5, 6,              // 2 6 6 5 (陪我看细)
- 106            M2, 6, M3, 6, P, 6, M2, 6,               // 2 3 0 2 (水长流 - 带切分休止)
- 107            M1, 24,                                  // 1 - (流 - 结尾长音)
- 108            
- 109            0xFF  //终止标志
- 110          };
- 111          
- 112          unsigned char FreqSelect,MusicSelect;
- 113          
- 114          void main()
-C51 COMPILER V9.54   MAIN                                                                  03/27/2026 15:48:21 PAGE 3   
+  61          unsigned char code Music[]={
+  62            
+  63            // --- 前奏起音 ---
+  64            P, 12, P, 12, P, 12, L5, 6, L6, 6,       // 0 0 0 5 6 (还没)
+  65          
+  66            // --- A段 (主歌 R&B切分节奏) ---
+  67            M2, 6, M1, 3, M2, 3, M2, 3, M1, 9,       // 2 1 2 2 1. (好好的感受)
+  68            M2, 12, L5, 6, L6, 6,                    // 2 - 5 6 (伴奏延音...雪花)
+  69            M2, 6, M1, 3, M2, 3, M2, 3, M3, 9,       // 2 1 2 2 3. (绽放的气候)
+  70            M2, 12, L5, 6, L6, 6,                    // 2 - 5 6 (伴奏延音...我们)
+  71          
+  72            M2, 6, M1, 3, M1, 3, M1, 3, L6, 9,       // 2 1 1 1 6. (一起颤抖会)
+  73            M2, 6, M3, 3, M2, 3, M2, 3, M1, 9,       // 2 3 2 2 1. (更明白)
+  74            M2, 6, M1, 3, M1, 3, M1, 3, L6, 9,       // 2 1 1 1 6. (什么是温柔)
+  75            L5, 12, L5, 6, L6, 6,                    // 5 - 5 6 (还没)
+  76          
+  77            M2, 6, M1, 3, M2, 3, M2, 3, M1, 9,       // 2 1 2 2 1. (跟你牵着手)
+  78            M2, 12, L5, 6, L6, 6,                    // 2 - 5 6 (走过)
+  79            M2, 6, M1, 3, M2, 3, M2, 3, M3, 9,       // 2 1 2 2 3. (荒芜的沙丘)
+  80            M2, 12, L5, 6, L6, 6,                    // 2 - 5 6 (可能)
+  81          
+  82            M2, 6, M1, 3, M1, 3, M1, 3, L6, 9,       // 2 1 1 1 6. (从此以后学)
+  83            M2, 6, M3, 3, M2, 3, M2, 3, M1, 9,       // 2 3 2 2 1. (会珍惜)
+  84            M6, 6, M5, 3, M5, 3, M5, 3, M3, 9,       // 6 5 5 5 3. (天长和地久)
+  85            M2, 12, M1, 6, M2, 3, M5, 3,             // 2 - 1 2 5 (有时候)
+  86          
+  87            // --- B段 (副歌) ---
+  88            M5, 12, M1, 6, M2, 3, M3, 3,             // 5 - 1 2 3 (有时候 - 此处5为跨小节连音)
+  89            M3, 12, M2, 6, M2, 3, M1, 3,             // 3 - 2 2 1 (我会相信)
+  90            M3, 6, H1, 6, M7, 6, M6, 3, M3, 3,       // 3 1 7 6 3 (一切有尽头)
+  91            
+  92            M3, 12, M7, 6, M6, 3, M5, 3,              // 0 7 6 5 (相聚离)
+  93            M6, 12, M6, 4, M5, 4, M4, 4,             // 6 - 6 5 4 (开 - 都有时 [灵魂三连音])
+  94            M5, 12, M3, 3, M2, 3, M1, 3, M2, 3,      // 5 - 3 2 1 2 (候 - 没有什么)
+  95          
+  96            M2, 6, M1, 3, L6, 3, M3, 6, M2, 3, M2, 3,// 2 1 6 3 2 2 (会永垂不朽)
+  97            M1, 12, M2, 6, M5, 6,                    // 1 - 2 5 (可是我)
+  98          
+  99            M5, 12, M1, 6, M2, 3, M3, 3,             // 5 - 1 2 3 (有时候)
+ 100            M3, 12, M2, 6, M2, 3, M1, 3,             // 3 - 2 2 1 (宁愿选择)
+ 101            M3, 6, H1, 6, M7, 6, H1, 3, M6, 3,       // 3 i 7 i 6 (留恋不放手)
+ 102            M6, 6, H3, 18,                           // 6 3. (等到 - 附点高音)
+ 103            H2, 6, M7, 6, M5, 3, M3, 9,              // 2 7 5 3. (风景都看)
+ 104          
+ 105            M6, 12, M3, 3, M2, 3, M1, 3, M2, 3,      // 6 - 3 2 1 2 (透 - 也许你会)
+ 106            M2, 6, M6, 6, M6, 6, M5, 6,              // 2 6 6 5 (陪我看细)
+ 107            M2, 6, M3, 6, P, 6, M2, 6,               // 2 3 0 2 (水长流 - 带切分休止)
+ 108            M1, 24,                                  // 1 - (流 - 结尾长音)
+ 109            
+ 110            0xFF  //终止标志
+ 111          };
+ 112          
+ 113          // --------------------------------------------------------------------------
+ 114          
+C51 COMPILER V9.54   MAIN                                                                  03/30/2026 17:50:58 PAGE 3   
 
- 115          {
- 116   1        Timer0Init();
- 117   1        while(1)
- 118   1        {
- 119   2          if(Music[MusicSelect]!=0xFF)  //如果不是停止标志位
- 120   2          {
- 121   3            FreqSelect=Music[MusicSelect];  //选择音符对应的频率
- 122   3            MusicSelect++;
- 123   3            Delay(SPEED/12*Music[MusicSelect]); //选择音符对应的时值
- 124   3            MusicSelect++;
- 125   3            TR0=0;
- 126   3            Delay(5); //音符间短暂停顿
- 127   3            TR0=1;
- 128   3          }
- 129   2          else  //如果是停止标志位
- 130   2          {
- 131   3            TR0=0;
- 132   3            while(1);
- 133   3          }
- 134   2        }
- 135   1      }
- 136          
- 137          void Timer0_Routine() interrupt 1
- 138          {
- 139   1        if(FreqTable[FreqSelect]) //如果不是休止符
- 140   1        {
- 141   2          /*取对应频率值的重装载值到定时器*/
- 142   2          TL0 = FreqTable[FreqSelect]%256;    //设置定时初值
- 143   2          TH0 = FreqTable[FreqSelect]/256;    //设置定时初值
- 144   2          Buzzer=!Buzzer; //翻转蜂鸣器IO口
- 145   2        }
- 146   1      }
+ 115          // 【RTOS 核心组件】：任务延时变量 (由定时器1中断自动递减)
+ 116          volatile unsigned int TaskDelay_Music = 0;
+ 117          volatile unsigned int TaskDelay_Heartbeat = 0;
+ 118          
+ 119          unsigned char FreqSelect, MusicSelect = 0;
+ 120          unsigned char music_state = 0; 
+ 121          
+ 122          void System_Init()
+ 123          {
+ 124   1        TMOD = 0x11; 
+ 125   1        
+ 126   1        // Timer0 初始化
+ 127   1        TL0 = 0; TH0 = 0;
+ 128   1        TF0 = 0; ET0 = 1;
+ 129   1        
+ 130   1        // Timer1 初始化
+ 131   1        TL1 = 0x18;  // (65536 - 1000)的低8位，优化了数学计算
+ 132   1        TH1 = 0xFC;  // (65536 - 1000)的高8位，优化了数学计算
+ 133   1        TF1 = 0; ET1 = 1; TR1 = 1; 
+ 134   1        
+ 135   1        // 【核心修复：设置中断优先级】
+ 136   1        // PT0 = 1 意味着 Timer 0 (音频发生器) 变为高优先级！
+ 137   1        // 当音频需要翻转引脚时，它可以强行打断 Timer 1 的系统滴答，杜绝抖动！
+ 138   1        PT0 = 1;     
+ 139   1        PT1 = 0;     // Timer 1 保持低优先级
+ 140   1        
+ 141   1        EA = 1; 
+ 142   1        P2 = 0x00;
+ 143   1      }
+ 144          
+ 145          // LED 控制
+ 146          void set_leds_for_note(unsigned char freq_index) {
+ 147   1          unsigned char led_state = 0x00;
+ 148   1      
+ 149   1          if (freq_index != P) {
+ 150   2              if (freq_index >= L1 && freq_index <= L3) led_state = ~0x01; 
+ 151   2              else if (freq_index >= 6 && freq_index <= 9) led_state = ~0x02; 
+ 152   2              else if (freq_index >= 10 && freq_index <= 12) led_state = ~0x04; 
+ 153   2              else if (freq_index >= M1 && freq_index <= M3) led_state = ~0x08; 
+ 154   2              else if (freq_index >= M4 && freq_index <= M5) led_state = ~0x10; 
+ 155   2              else if (freq_index >= M6 && freq_index <= M7) led_state = ~0x40; 
+ 156   2              else if (freq_index >= H1) led_state = ~0x80; 
+ 157   2          }
+ 158   1          // 保护 P2.5 蜂鸣器引脚
+ 159   1          P2 = (P2 & 0x20) | (led_state & 0xDF); 
+ 160   1      }
+ 161          
+ 162          // 音乐任务
+ 163          void Task_Music()
+ 164          {
+ 165   1        if (TaskDelay_Music > 0) return; 
+ 166   1        
+ 167   1        if (music_state == 0) 
+ 168   1        {
+ 169   2          if(Music[MusicSelect] != 0xFF) 
+ 170   2          {
+ 171   3            FreqSelect = Music[MusicSelect];
+ 172   3            set_leds_for_note(FreqSelect); 
+ 173   3            
+ 174   3            if(FreqTable[FreqSelect]) TR0 = 1; 
+ 175   3            else TR0 = 0; 
+ 176   3            
+C51 COMPILER V9.54   MAIN                                                                  03/30/2026 17:50:58 PAGE 4   
+
+ 177   3            MusicSelect++; 
+ 178   3            TaskDelay_Music = (SPEED / 6) * Music[MusicSelect]; 
+ 179   3            MusicSelect++; 
+ 180   3            music_state = 1; 
+ 181   3          }
+ 182   2          else 
+ 183   2          {
+ 184   3            TR0 = 0; 
+ 185   3            set_leds_for_note(0); 
+ 186   3            music_state = 2; 
+ 187   3          }
+ 188   2        }
+ 189   1        else if (music_state == 1) 
+ 190   1        {
+ 191   2          TR0 = 0; 
+ 192   2          TaskDelay_Music = 5; 
+ 193   2          music_state = 0; 
+ 194   2        }
+ 195   1      }
+ 196          
+ 197          // 心跳任务
+ 198          void Task_Heartbeat()
+ 199          {
+ 200   1        if (TaskDelay_Heartbeat > 0) return; 
+ 201   1        
+ 202   1        Heartbeat_LED = !Heartbeat_LED; 
+ 203   1        TaskDelay_Heartbeat = 500;      
+ 204   1      }
+ 205          
+ 206          void main()
+ 207          {
+ 208   1        System_Init();
+ 209   1        while(1)
+ 210   1        {
+ 211   2          Task_Music();       
+ 212   2          Task_Heartbeat();   
+ 213   2        }
+ 214   1      }
+ 215          
+ 216          // ---------------- 中断服务函数 ----------------
+ 217          
+ 218          // Timer 0：高优先级 VIP！(负责发声)
+ 219          void Timer0_Routine() interrupt 1
+ 220          {
+ 221   1        if(FreqTable[FreqSelect]) 
+ 222   1        {
+ 223   2          // 【核心修复：砍掉除法！】
+ 224   2          // 之前用 /256 和 %256 极其拖慢速度
+ 225   2          // 现在用位移操作 >> 8 和 & 0xFF，单片机执行只需一两个时钟周期，快如闪电
+ 226   2          TL0 = FreqTable[FreqSelect] & 0xFF;   
+ 227   2          TH0 = FreqTable[FreqSelect] >> 8;   
+ 228   2          Buzzer = !Buzzer; 
+ 229   2        }
+ 230   1      }
+ 231          
+ 232          // Timer 1：低优先级系统滴答 (负责计时)
+ 233          void Timer1_Routine() interrupt 3
+ 234          {
+ 235   1        // 赋初值也改为了预计算的十六进制，避免中断内运算
+ 236   1        TL1 = 0x18; 
+ 237   1        TH1 = 0xFC;
+ 238   1        
+C51 COMPILER V9.54   MAIN                                                                  03/30/2026 17:50:58 PAGE 5   
+
+ 239   1        if (TaskDelay_Music > 0)     TaskDelay_Music--;
+ 240   1        if (TaskDelay_Heartbeat > 0) TaskDelay_Heartbeat--;
+ 241   1      }
 
 
 MODULE INFORMATION:   STATIC OVERLAYABLE
-   CODE SIZE        =    101    ----
+   CODE SIZE        =    390    ----
    CONSTANT SIZE    =    285    ----
    XDATA SIZE       =   ----    ----
    PDATA SIZE       =   ----    ----
-   DATA SIZE        =     76    ----
+   DATA SIZE        =     81    ----
    IDATA SIZE       =   ----    ----
    BIT SIZE         =   ----    ----
 END OF MODULE INFORMATION.

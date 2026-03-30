@@ -1,12 +1,13 @@
 #include <REGX52.H>
-#include "Delay.h"
-#include "Timer0.h"
 
-//蜂鸣器端口定义
-sbit Buzzer=P2^5;
+// 蜂鸣器端口定义
+sbit Buzzer = P2^5;
 
-//播放速度，值为四分音符的时长(ms)
-#define SPEED	700
+// 心跳灯端口定义 (用来证明多任务正在并行工作！)
+sbit Heartbeat_LED = P2^0; 
+
+// 播放速度
+#define SPEED 600 
 
 //音符与索引对应表，P：休止符，L：低音，M：中音，H：高音，下划线：升半音符号#
 #define P	0
@@ -109,38 +110,132 @@ unsigned char code Music[]={
 	0xFF	//终止标志
 };
 
-unsigned char FreqSelect,MusicSelect;
+// --------------------------------------------------------------------------
 
-void main()
+// 【RTOS 核心组件】：任务延时变量 (由定时器1中断自动递减)
+volatile unsigned int TaskDelay_Music = 0;
+volatile unsigned int TaskDelay_Heartbeat = 0;
+
+unsigned char FreqSelect, MusicSelect = 0;
+unsigned char music_state = 0; 
+
+void System_Init()
 {
-	Timer0Init();
-	while(1)
+	TMOD = 0x11; 
+	
+	// Timer0 初始化
+	TL0 = 0; TH0 = 0;
+	TF0 = 0; ET0 = 1;
+	
+	// Timer1 初始化
+	TL1 = 0x18;  // (65536 - 1000)的低8位，优化了数学计算
+	TH1 = 0xFC;  // (65536 - 1000)的高8位，优化了数学计算
+	TF1 = 0; ET1 = 1; TR1 = 1; 
+	
+	// 【核心修复：设置中断优先级】
+	// PT0 = 1 意味着 Timer 0 (音频发生器) 变为高优先级！
+	// 当音频需要翻转引脚时，它可以强行打断 Timer 1 的系统滴答，杜绝抖动！
+	PT0 = 1;     
+	PT1 = 0;     // Timer 1 保持低优先级
+	
+	EA = 1; 
+	P2 = 0x00;
+}
+
+// LED 控制
+void set_leds_for_note(unsigned char freq_index) {
+    unsigned char led_state = 0x00;
+
+    if (freq_index != P) {
+        if (freq_index >= L1 && freq_index <= L3) led_state = ~0x01; 
+        else if (freq_index >= 6 && freq_index <= 9) led_state = ~0x02; 
+        else if (freq_index >= 10 && freq_index <= 12) led_state = ~0x04; 
+        else if (freq_index >= M1 && freq_index <= M3) led_state = ~0x08; 
+        else if (freq_index >= M4 && freq_index <= M5) led_state = ~0x10; 
+        else if (freq_index >= M6 && freq_index <= M7) led_state = ~0x40; 
+        else if (freq_index >= H1) led_state = ~0x80; 
+    }
+    // 保护 P2.5 蜂鸣器引脚
+    P2 = (P2 & 0x20) | (led_state & 0xDF); 
+}
+
+// 音乐任务
+void Task_Music()
+{
+	if (TaskDelay_Music > 0) return; 
+	
+	if (music_state == 0) 
 	{
-		if(Music[MusicSelect]!=0xFF)	//如果不是停止标志位
+		if(Music[MusicSelect] != 0xFF) 
 		{
-			FreqSelect=Music[MusicSelect];	//选择音符对应的频率
-			MusicSelect++;
-			Delay(SPEED/12*Music[MusicSelect]);	//选择音符对应的时值
-			MusicSelect++;
-			TR0=0;
-			Delay(5);	//音符间短暂停顿
-			TR0=1;
+			FreqSelect = Music[MusicSelect];
+			set_leds_for_note(FreqSelect); 
+			
+			if(FreqTable[FreqSelect]) TR0 = 1; 
+			else TR0 = 0; 
+			
+			MusicSelect++; 
+			TaskDelay_Music = (SPEED / 6) * Music[MusicSelect]; 
+			MusicSelect++; 
+			music_state = 1; 
 		}
-		else	//如果是停止标志位
+		else 
 		{
-			TR0=0;
-			while(1);
+			TR0 = 0; 
+			set_leds_for_note(0); 
+			music_state = 2; 
 		}
+	}
+	else if (music_state == 1) 
+	{
+		TR0 = 0; 
+		TaskDelay_Music = 5; 
+		music_state = 0; 
 	}
 }
 
+// 心跳任务
+void Task_Heartbeat()
+{
+	if (TaskDelay_Heartbeat > 0) return; 
+	
+	Heartbeat_LED = !Heartbeat_LED; 
+	TaskDelay_Heartbeat = 500;      
+}
+
+void main()
+{
+	System_Init();
+	while(1)
+	{
+		Task_Music();       
+		Task_Heartbeat();   
+	}
+}
+
+// ---------------- 中断服务函数 ----------------
+
+// Timer 0：高优先级 VIP！(负责发声)
 void Timer0_Routine() interrupt 1
 {
-	if(FreqTable[FreqSelect])	//如果不是休止符
+	if(FreqTable[FreqSelect])	
 	{
-		/*取对应频率值的重装载值到定时器*/
-		TL0 = FreqTable[FreqSelect]%256;		//设置定时初值
-		TH0 = FreqTable[FreqSelect]/256;		//设置定时初值
-		Buzzer=!Buzzer;	//翻转蜂鸣器IO口
+		// 【核心修复：砍掉除法！】
+		// 之前用 /256 和 %256 极其拖慢速度
+		// 现在用位移操作 >> 8 和 & 0xFF，单片机执行只需一两个时钟周期，快如闪电
+		TL0 = FreqTable[FreqSelect] & 0xFF;		
+		TH0 = FreqTable[FreqSelect] >> 8;		
+		Buzzer = !Buzzer;	
 	}
+}
+
+// Timer 1：低优先级系统滴答 (负责计时)
+void Timer1_Routine() interrupt 3
+{
+	// 赋初值也改为了预计算的十六进制，避免中断内运算
+	TL1 = 0x18; 
+	TH1 = 0xFC;
+	
+	if (TaskDelay_Music > 0)     TaskDelay_Music--;
+	if (TaskDelay_Heartbeat > 0) TaskDelay_Heartbeat--;
 }

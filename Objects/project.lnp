@@ -1,5 +1,3 @@
-".\Objects\main.obj",
-".\Objects\Timer0.obj",
-".\Objects\Delay.obj" 
+".\Objects\main.obj" 
 TO ".\Objects\project" 
 PRINT(".\Listings\project.m51") RAMSIZE(256) 

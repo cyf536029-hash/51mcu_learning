@@ -1,9 +1,8 @@
-BL51 BANKED LINKER/LOCATER V6.22                                                        03/27/2026  15:48:21  PAGE 1
+BL51 BANKED LINKER/LOCATER V6.22                                                        03/30/2026  17:50:58  PAGE 1
 
 
 BL51 BANKED LINKER/LOCATER V6.22, INVOKED BY:
-D:\51MCU\C51\BIN\BL51.EXE .\Objects\main.obj, .\Objects\Timer0.obj, .\Objects\Delay.obj TO .\Objects\project PRINT (.\Li
->> stings\project.m51) RAMSIZE (256)
+D:\51MCU\C51\BIN\BL51.EXE .\Objects\main.obj TO .\Objects\project PRINT (.\Listings\project.m51) RAMSIZE (256)
 
 
 MEMORY MODEL: SMALL
@@ -11,8 +10,6 @@ MEMORY MODEL: SMALL
 
 INPUT MODULES INCLUDED:
   .\Objects\main.obj (MAIN)
-  .\Objects\Timer0.obj (TIMER0)
-  .\Objects\Delay.obj (DELAY)
   D:\51MCU\C51\LIB\C51S.LIB (?C_STARTUP)
   D:\51MCU\C51\LIB\C51S.LIB (?C_INIT)
 
@@ -25,20 +22,25 @@ LINK MAP OF MODULE:  .\Objects\project (MAIN)
 
             * * * * * * *   D A T A   M E M O R Y   * * * * * * *
             REG     0000H     0008H     ABSOLUTE     "REG BANK 0"
-            DATA    0008H     004CH     UNIT         ?DT?MAIN
-            IDATA   0054H     0001H     UNIT         ?STACK
+            DATA    0008H     0051H     UNIT         ?DT?MAIN
+            IDATA   0059H     0001H     UNIT         ?STACK
 
             * * * * * * *   C O D E   M E M O R Y   * * * * * * *
             CODE    0000H     0003H     ABSOLUTE     
                     0003H     0008H                  *** GAP ***
             CODE    000BH     0003H     ABSOLUTE     
-            CODE    000EH     011DH     UNIT         ?CO?MAIN
-            CODE    012BH     008CH     UNIT         ?C_C51STARTUP
-            CODE    01B7H     004EH     UNIT         ?C_INITSEG
-            CODE    0205H     0034H     UNIT         ?PR?TIMER0_ROUTINE?MAIN
-            CODE    0239H     0031H     UNIT         ?PR?MAIN?MAIN
-            CODE    026AH     0017H     UNIT         ?PR?TIMER0INIT?TIMER0
-            CODE    0281H     0015H     UNIT         ?PR?_DELAY?DELAY
+            CODE    000EH     000BH     UNIT         ?PR?MAIN?MAIN
+                    0019H     0002H                  *** GAP ***
+            CODE    001BH     0003H     ABSOLUTE     
+            CODE    001EH     011DH     UNIT         ?CO?MAIN
+            CODE    013BH     008CH     UNIT         ?C_C51STARTUP
+            CODE    01C7H     0078H     UNIT         ?PR?_SET_LEDS_FOR_NOTE?MAIN
+            CODE    023FH     0065H     UNIT         ?PR?TASK_MUSIC?MAIN
+            CODE    02A4H     005CH     UNIT         ?C_INITSEG
+            CODE    0300H     0035H     UNIT         ?PR?TIMER1_ROUTINE?MAIN
+            CODE    0335H     0034H     UNIT         ?PR?TIMER0_ROUTINE?MAIN
+            CODE    0369H     0021H     UNIT         ?PR?SYSTEM_INIT?MAIN
+            CODE    038AH     0014H     UNIT         ?PR?TASK_HEARTBEAT?MAIN
 
 
 
@@ -53,13 +55,17 @@ SEGMENT
   +--> ?C_INITSEG
 
 ?PR?MAIN?MAIN
-  +--> ?PR?TIMER0INIT?TIMER0
+  +--> ?PR?SYSTEM_INIT?MAIN
+  +--> ?PR?TASK_MUSIC?MAIN
+  +--> ?PR?TASK_HEARTBEAT?MAIN
+
+BL51 BANKED LINKER/LOCATER V6.22                                                      03/30/2026  17:50:58  PAGE 2
+
+
+?PR?TASK_MUSIC?MAIN
   +--> ?CO?MAIN
-  +--> ?PR?_DELAY?DELAY
+  +--> ?PR?_SET_LEDS_FOR_NOTE?MAIN
 
-
-
-BL51 BANKED LINKER/LOCATER V6.22                                                      03/27/2026  15:48:21  PAGE 2
 
 
 SYMBOL TABLE OF MODULE:  .\Objects\project (MAIN)
@@ -69,101 +75,145 @@ SYMBOL TABLE OF MODULE:  .\Objects\project (MAIN)
 
   -------         MODULE        MAIN
   C:0000H         SYMBOL        _ICE_DUMMY_
-  C:0205H         PUBLIC        Timer0_Routine
+  D:0008H         PUBLIC        TaskDelay_Heartbeat
+  C:0335H         PUBLIC        Timer0_Routine
+  C:0369H         PUBLIC        System_Init
+  C:0300H         PUBLIC        Timer1_Routine
   D:00A0H         PUBLIC        P2
-  C:000EH         PUBLIC        Music
+  C:001EH         PUBLIC        Music
   B:00A0H.5       PUBLIC        Buzzer
-  C:0239H         PUBLIC        main
-  D:008CH         PUBLIC        TH0
-  D:008AH         PUBLIC        TL0
-  B:0088H.4       PUBLIC        TR0
-  D:0008H         PUBLIC        MusicSelect
-  D:0009H         PUBLIC        FreqSelect
-  D:000AH         PUBLIC        FreqTable
-  -------         PROC          MAIN
-  C:0239H         LINE#         114
-  C:0239H         LINE#         115
-  C:0239H         LINE#         116
-  C:023CH         LINE#         117
-  C:023CH         LINE#         118
-  C:023CH         LINE#         119
-  C:0246H         LINE#         120
-  C:0246H         LINE#         121
-  C:0248H         LINE#         122
-  C:024AH         LINE#         123
-  C:0257H         LINE#         124
-  C:0259H         LINE#         125
-  C:025BH         LINE#         126
-  C:0262H         LINE#         127
-  C:0264H         LINE#         128
-  C:0266H         LINE#         130
-  C:0266H         LINE#         131
-  C:0268H         LINE#         132
-  -------         ENDPROC       MAIN
-  -------         PROC          TIMER0_ROUTINE
-  C:0205H         LINE#         137
-  C:0210H         LINE#         139
-  C:021EH         LINE#         140
-  C:021EH         LINE#         142
-  C:022BH         LINE#         143
-  C:022EH         LINE#         144
-  C:0230H         LINE#         145
-  C:0230H         LINE#         146
-  -------         ENDPROC       TIMER0_ROUTINE
-  -------         ENDMOD        MAIN
-
-  -------         MODULE        TIMER0
-  C:0000H         SYMBOL        _ICE_DUMMY_
   B:00A8H.7       PUBLIC        EA
+  C:038AH         PUBLIC        Task_Heartbeat
+  C:01C7H         PUBLIC        _set_leds_for_note
+  C:000EH         PUBLIC        main
+  D:000AH         PUBLIC        music_state
   D:0089H         PUBLIC        TMOD
   B:00A8H.1       PUBLIC        ET0
+  B:00A8H.3       PUBLIC        ET1
   B:0088H.5       PUBLIC        TF0
-  C:026AH         PUBLIC        Timer0Init
-BL51 BANKED LINKER/LOCATER V6.22                                                      03/27/2026  15:48:21  PAGE 3
-
-
+  B:0088H.7       PUBLIC        TF1
+  B:00A0H.0       PUBLIC        Heartbeat_LED
   D:008CH         PUBLIC        TH0
+  D:008DH         PUBLIC        TH1
   D:008AH         PUBLIC        TL0
+  D:008BH         PUBLIC        TL1
   B:00B8H.1       PUBLIC        PT0
+  B:00B8H.3       PUBLIC        PT1
   B:0088H.4       PUBLIC        TR0
-  -------         PROC          TIMER0INIT
-  C:026AH         LINE#         8
-  C:026AH         LINE#         9
-  C:026AH         LINE#         10
-  C:026DH         LINE#         11
-  C:0270H         LINE#         12
-  C:0273H         LINE#         13
-  C:0276H         LINE#         14
-  C:0278H         LINE#         15
-  C:027AH         LINE#         16
-  C:027CH         LINE#         17
-  C:027EH         LINE#         18
-  C:0280H         LINE#         19
-  -------         ENDPROC       TIMER0INIT
-  -------         ENDMOD        TIMER0
+  B:0088H.6       PUBLIC        TR1
+  D:000BH         PUBLIC        MusicSelect
+  D:000CH         PUBLIC        TaskDelay_Music
+  D:000EH         PUBLIC        FreqSelect
+  C:023FH         PUBLIC        Task_Music
+  D:000FH         PUBLIC        FreqTable
+  -------         PROC          SYSTEM_INIT
+  C:0369H         LINE#         122
+  C:0369H         LINE#         123
+  C:0369H         LINE#         124
+  C:036CH         LINE#         127
+  C:0371H         LINE#         128
+  C:0375H         LINE#         131
+  C:0378H         LINE#         132
+  C:037BH         LINE#         133
+  C:0381H         LINE#         138
+  C:0383H         LINE#         139
+  C:0385H         LINE#         141
+  C:0387H         LINE#         142
+BL51 BANKED LINKER/LOCATER V6.22                                                      03/30/2026  17:50:58  PAGE 3
 
-  -------         MODULE        DELAY
-  C:0000H         SYMBOL        _ICE_DUMMY_
-  C:0281H         PUBLIC        _Delay
-  -------         PROC          _DELAY
-  D:0006H         SYMBOL        xms
+
+  C:0389H         LINE#         143
+  -------         ENDPROC       SYSTEM_INIT
+  -------         PROC          _SET_LEDS_FOR_NOTE
+  D:0007H         SYMBOL        freq_index
   -------         DO            
-  D:0005H         SYMBOL        i
-  D:0004H         SYMBOL        j
+  D:0006H         SYMBOL        led_state
   -------         ENDDO         
-  C:0281H         LINE#         2
-  C:0281H         LINE#         3
-  C:0281H         LINE#         5
-  C:028BH         LINE#         6
-  C:028BH         LINE#         7
-  C:028DH         LINE#         8
-  C:028FH         LINE#         10
-  C:028FH         LINE#         11
-  C:0291H         LINE#         12
-  C:0293H         LINE#         13
-  C:0295H         LINE#         14
-  -------         ENDPROC       _DELAY
-  -------         ENDMOD        DELAY
+  C:01C7H         LINE#         146
+  C:01C7H         LINE#         147
+  C:01C9H         LINE#         149
+  C:01CCH         LINE#         150
+  C:01DBH         LINE#         151
+  C:01EBH         LINE#         152
+  C:01FBH         LINE#         153
+  C:020BH         LINE#         154
+  C:021BH         LINE#         155
+  C:022BH         LINE#         156
+  C:0233H         LINE#         157
+  C:0233H         LINE#         159
+  C:023EH         LINE#         160
+  -------         ENDPROC       _SET_LEDS_FOR_NOTE
+  -------         PROC          TASK_MUSIC
+  C:023FH         LINE#         163
+  C:023FH         LINE#         164
+  C:023FH         LINE#         165
+  C:024AH         LINE#         167
+  C:024EH         LINE#         168
+  C:024EH         LINE#         169
+  C:0258H         LINE#         170
+  C:0258H         LINE#         171
+  C:025AH         LINE#         172
+  C:025DH         LINE#         174
+  C:026FH         LINE#         175
+  C:0271H         LINE#         177
+  C:0273H         LINE#         178
+  C:0282H         LINE#         179
+  C:0284H         LINE#         180
+  C:0287H         LINE#         181
+  C:0288H         LINE#         183
+  C:0288H         LINE#         184
+  C:028AH         LINE#         185
+  C:028FH         LINE#         186
+  C:0292H         LINE#         187
+  C:0292H         LINE#         188
+  C:0293H         LINE#         189
+  C:0298H         LINE#         190
+  C:0298H         LINE#         191
+  C:029AH         LINE#         192
+  C:02A0H         LINE#         193
+  C:02A3H         LINE#         194
+  C:02A3H         LINE#         195
+  -------         ENDPROC       TASK_MUSIC
+  -------         PROC          TASK_HEARTBEAT
+  C:038AH         LINE#         198
+  C:038AH         LINE#         199
+  C:038AH         LINE#         200
+  C:0395H         LINE#         202
+BL51 BANKED LINKER/LOCATER V6.22                                                      03/30/2026  17:50:58  PAGE 4
 
-Program Size: data=85.0 xdata=0 code=654
+
+  C:0397H         LINE#         203
+  C:039DH         LINE#         204
+  -------         ENDPROC       TASK_HEARTBEAT
+  -------         PROC          MAIN
+  C:000EH         LINE#         206
+  C:000EH         LINE#         207
+  C:000EH         LINE#         208
+  C:0011H         LINE#         209
+  C:0011H         LINE#         210
+  C:0011H         LINE#         211
+  C:0014H         LINE#         212
+  C:0017H         LINE#         213
+  -------         ENDPROC       MAIN
+  -------         PROC          TIMER0_ROUTINE
+  C:0335H         LINE#         219
+  C:0340H         LINE#         221
+  C:034EH         LINE#         222
+  C:034EH         LINE#         226
+  C:035BH         LINE#         227
+  C:035EH         LINE#         228
+  C:0360H         LINE#         229
+  C:0360H         LINE#         230
+  -------         ENDPROC       TIMER0_ROUTINE
+  -------         PROC          TIMER1_ROUTINE
+  C:0300H         LINE#         233
+  C:0304H         LINE#         236
+  C:0307H         LINE#         237
+  C:030AH         LINE#         239
+  C:031DH         LINE#         240
+  C:0330H         LINE#         241
+  -------         ENDPROC       TIMER1_ROUTINE
+  -------         ENDMOD        MAIN
+
+Program Size: data=90.0 xdata=0 code=916
 LINK/LOCATE RUN COMPLETE.  0 WARNING(S),  0 ERROR(S)
