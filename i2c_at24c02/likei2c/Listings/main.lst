@@ -1,0 +1,198 @@
+C51 COMPILER V9.54   MAIN                                                                  03/30/2026 21:58:46 PAGE 1   
+
+
+C51 COMPILER V9.54, COMPILATION OF MODULE MAIN
+OBJECT MODULE PLACED IN .\Objects\main.obj
+COMPILER INVOKED BY: D:\51mcu\C51\BIN\C51.EXE main.c OPTIMIZE(8,SPEED) BROWSE DEBUG OBJECTEXTEND PRINT(.\Listings\main.l
+                    -st) TABS(2) OBJECT(.\Objects\main.obj)
+
+line level    source
+
+   1          #include <reg52.h>
+   2          #include <intrins.h>
+   3          
+   4          typedef unsigned char u8;
+   5          typedef unsigned int u16;
+   6          
+   7          // 根据原理图定义 EEPROM 引脚
+   8          sbit SDA = P2^0; 
+   9          sbit SCL = P2^1;
+  10          
+  11          // --- I2C 总线基础操作 ---
+  12          
+  13          void I2C_Delay() {
+  14   1          _nop_(); _nop_(); _nop_(); _nop_();
+  15   1      }
+  16          
+  17          void I2C_Start() {
+  18   1          SDA = 1;
+  19   1          SCL = 1;
+  20   1          I2C_Delay();
+  21   1          SDA = 0; 
+  22   1          I2C_Delay();
+  23   1          SCL = 0;
+  24   1      }
+  25          
+  26          void I2C_Stop() {
+  27   1          SDA = 0;
+  28   1          SCL = 1;
+  29   1          I2C_Delay();
+  30   1          SDA = 1;
+  31   1          I2C_Delay();
+  32   1      }
+  33          
+  34          // 接收应答：读取一位数据，判断从机是否应答
+  35          void I2C_SendByte(u8 dat) {
+  36   1          u8 i;
+  37   1          for (i = 0; i < 8; i++) {
+  38   2              SDA = dat >> 7;
+  39   2              dat <<= 1;
+  40   2              SCL = 1;
+  41   2              I2C_Delay();
+  42   2              SCL = 0;
+  43   2              I2C_Delay();
+  44   2          }
+  45   1          // 等待从机应答信号 (ACK)
+  46   1          SDA = 1;
+  47   1          SCL = 1;
+  48   1          I2C_Delay();
+  49   1          SCL = 0;
+  50   1      }
+  51          
+  52          // 读完一个字节后发送非应答 (NACK)，告诉从机停止发送
+  53          void I2C_SendNack() {
+  54   1          SDA = 1;
+C51 COMPILER V9.54   MAIN                                                                  03/30/2026 21:58:46 PAGE 2   
+
+  55   1          SCL = 1;
+  56   1          I2C_Delay();
+  57   1          SCL = 0;
+  58   1      }
+  59          
+  60          u8 I2C_ReadByte() {
+  61   1          u8 i, dat = 0;
+  62   1          SDA = 1; // 释放数据线
+  63   1          for (i = 0; i < 8; i++) {
+  64   2              SCL = 1;
+  65   2              I2C_Delay();
+  66   2              dat <<= 1;
+  67   2              if (SDA) dat |= 1;
+  68   2              SCL = 0;
+  69   2              I2C_Delay();
+  70   2          }
+  71   1          return dat;
+  72   1      }
+  73          
+  74          // --- AT24C02 读写函数 ---
+  75          
+  76          void At24c02_Write(u8 addr, u8 dat) {
+  77   1          I2C_Start();
+  78   1          I2C_SendByte(0xA0); // 写命令
+  79   1          I2C_SendByte(addr); // 存储地址
+  80   1          I2C_SendByte(dat);  // 写入数据
+  81   1          I2C_Stop();
+  82   1          // 关键：EEPROM 写周期延时
+  83   1          { u16 i = 10000; while(i--); } 
+  84   1      }
+  85          
+  86          u8 At24c02_Read(u8 addr) {
+  87   1          u8 dat;
+  88   1          I2C_Start();
+  89   1          I2C_SendByte(0xA0); 
+  90   1          I2C_SendByte(addr);
+  91   1          I2C_Start();        
+  92   1          I2C_SendByte(0xA1); // 读命令
+  93   1          dat = I2C_ReadByte();
+  94   1          I2C_SendNack();     // 读取完毕发送 NACK
+  95   1          I2C_Stop();
+  96   1          return dat;
+  97   1      }
+  98          
+  99          // --- 串口通信函数 ---
+ 100          
+ 101          // ：针对 11.0592MHz 晶振设置 9600 波特率
+ 102          void Uart_Init() {
+ 103   1          TMOD &= 0x0F;
+ 104   1          TMOD |= 0x20; // 定时器1，模式2
+ 105   1          TH1 = 0xFD;   // 11.0592MHz -> 9600 bps
+ 106   1          TL1 = 0xFD;
+ 107   1          TR1 = 1;      
+ 108   1          SM0 = 0;
+ 109   1          SM1 = 1;      // 模式1
+ 110   1          REN = 1;      // 允许接收
+ 111   1          EA = 1;       // 开总中断
+ 112   1          ES = 1;       // 开串口中断
+ 113   1      }
+ 114          
+ 115          void Uart_SendByte(u8 dat) {
+ 116   1          SBUF = dat;
+C51 COMPILER V9.54   MAIN                                                                  03/30/2026 21:58:46 PAGE 3   
+
+ 117   1          while (!TI);
+ 118   1          TI = 0;
+ 119   1      }
+ 120          
+ 121          void Uart_SendString(char *str) {
+ 122   1          while (*str) {
+ 123   2              Uart_SendByte(*str++);
+ 124   2          }
+ 125   1      }
+ 126          
+ 127          // --- 主逻辑 ---
+ 128          
+ 129          u8 recv_data;
+ 130          bit has_new_data = 0;
+ 131          
+ 132          void main() {
+ 133   1          u8 old_val;
+ 134   1      
+ 135   1          Uart_Init();
+ 136   1          
+ 137   1          // 给系统启动留一点稳定时间
+ 138   1          { u16 i = 20000; while(i--); }
+ 139   1      
+ 140   1          // 1. 开机读取上一次保存的数据
+ 141   1          old_val = At24c02_Read(0x00);
+ 142   1          
+ 143   1          // 2. 将数据发送回电脑 (如果波特率匹配，这里会显示正常文字)
+ 144   1          Uart_SendString("\r\nSystem Init OK!\r\n");
+ 145   1          Uart_SendString("Value in EEPROM: ");
+ 146   1          Uart_SendByte(old_val); // 显示字符本身
+ 147   1          Uart_SendString("\r\n");
+ 148   1      
+ 149   1          while (1) {
+ 150   2              if (has_new_data) {
+ 151   3                  has_new_data = 0;
+ 152   3                  // 3. 收到新数据，存入 EEPROM
+ 153   3                  At24c02_Write(0x00, recv_data);
+ 154   3                  Uart_SendString("Success! Save: ");
+ 155   3                  Uart_SendByte(recv_data);
+ 156   3                  Uart_SendString("\r\n");
+ 157   3              }
+ 158   2          }
+ 159   1      }
+ 160          
+ 161          // 串口中断
+ 162          void Uart_Isr() interrupt 4 {
+ 163   1          if (RI) {
+ 164   2              RI = 0;
+ 165   2              recv_data = SBUF;
+ 166   2              has_new_data = 1;
+ 167   2          }
+ 168   1      }
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =    351    ----
+   CONSTANT SIZE    =     57    ----
+   XDATA SIZE       =   ----    ----
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =      1       7
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =      1    ----
+C51 COMPILER V9.54   MAIN                                                                  03/30/2026 21:58:46 PAGE 4   
+
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)
